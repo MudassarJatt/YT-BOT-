@@ -376,3 +376,4 @@ class FirebaseMediaStore:
             "total_images": total_images,
             "total_audio": total_audio,
         }
+

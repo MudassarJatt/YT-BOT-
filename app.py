@@ -35,10 +35,10 @@ from github_sync import GitHubSync
 # ==============================================================================
 
 st.set_page_config(
-    page_title="ShortsCloud • YT Automation Platform",
+    page_title="ShortsCloud • Control Studio",
     page_icon="⚡",
     layout="wide",
-    initial_sidebar_state="auto",
+    initial_sidebar_state="expanded",
 )
 
 UPLOAD_QUOTA_COST = 1600
@@ -51,31 +51,31 @@ def inject_saas_css() -> None:
     st.markdown(
         """
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
         :root {
-            --bg: #0B1120;
-            --surface: #111827;
-            --surface-2: #161F33;
-            --border: #1F2937;
-            --border-light: #334155;
-            --text: #F8FAFC;
-            --muted: #94A3B8;
-            --primary: #6366F1;
-            --primary-hover: #4F46E5;
-            --emerald: #10B981;
-            --amber: #F59E0B;
-            --rose: #F43F5E;
+            --bg: #090d16;
+            --surface: rgba(255, 255, 255, 0.04);
+            --surface-2: #141c33;
+            --border: rgba(255, 255, 255, 0.09);
+            --border-light: rgba(255, 255, 255, 0.14);
+            --text: #f3f6fc;
+            --muted: #a5b4fc;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #f43f5e;
         }
 
         html, body, [class*="css"] {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             overflow-x: hidden !important;
         }
 
         .stApp {
-            background: radial-gradient(circle at top right, #161D3A 0%, var(--bg) 42%);
-            color: var(--text);
+            background: radial-gradient(circle at top left, #141c33 0%, #090d16 55%, #06080f 100%);
+            color: #f3f6fc;
             overflow-x: hidden !important;
         }
 
@@ -87,9 +87,63 @@ def inject_saas_css() -> None:
         }
 
         /* Sidebar styling */
-        section[data-testid="stSidebar"] {
-            background: #0D1323;
-            border-right: 1px solid var(--border);
+        [data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #0d1322 0%, #090d16 100%);
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Hero Banner */
+        .sc-hero {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(16, 185, 129, 0.08));
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            padding: 22px 26px;
+            margin-bottom: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .sc-title {
+            font-size: 1.65rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin: 0;
+            color: #ffffff;
+        }
+        .sc-sub {
+            color: #a5b4fc;
+            font-size: 0.92rem;
+            margin: 4px 0 0 0;
+        }
+        .sc-pill {
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: #6ee7b7;
+            padding: 7px 14px;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .sc-pill-warn {
+            background: rgba(245, 158, 11, 0.16);
+            border-color: rgba(245, 158, 11, 0.45);
+            color: #fcd34d;
+        }
+        .sc-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 16px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+        }
+        [data-testid="stFileUploaderDropzone"] {
+            border: 1.5px dashed rgba(129, 140, 248, 0.55) !important;
+            border-radius: 16px !important;
+            background: rgba(79, 70, 229, 0.07) !important;
+            padding: 20px !important;
         }
 
         /* Brand Header */
@@ -207,25 +261,20 @@ def inject_saas_css() -> None:
         /* Touch-friendly SaaS buttons */
         div.stButton > button,
         div.stDownloadButton > button {
-            min-height: 48px !important;
-            border-radius: 11px !important;
-            font-weight: 600 !important;
-            font-size: 0.92rem !important;
-            border: 1px solid var(--border-light) !important;
-            background: var(--surface-2) !important;
-            color: var(--text) !important;
-            transition: all 0.18s ease !important;
             width: 100%;
+            min-height: 48px !important;
+            border-radius: 12px !important;
+            font-weight: 700 !important;
+            font-size: 0.95rem !important;
+            border: 1px solid rgba(255, 255, 255, 0.14) !important;
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
+            color: #ffffff !important;
+            transition: transform 0.15s ease, box-shadow 0.15s ease !important;
         }
-        div.stButton > button[kind="primary"] {
-            background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%) !important;
-            border: 1px solid rgba(165, 180, 252, 0.35) !important;
-            color: #FFFFFF !important;
-            box-shadow: 0 6px 20px -6px rgba(99, 102, 241, 0.65) !important;
-        }
-        div.stButton > button:hover {
-            border-color: var(--primary) !important;
+        div.stButton > button:hover,
+        div.stDownloadButton > button:hover {
             transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(79, 70, 229, 0.35);
         }
 
         /* Inputs & selects */
@@ -442,17 +491,17 @@ def render_kpi_card(label: str, value: str, meta: str) -> None:
 
 def render_header(sync: GitHubSync, page_label: str) -> None:
     if sync.is_configured:
-        badge = f'<span class="pill pill-ok">● Cloud Connected • {sync.repo}</span>'
+        badge = f'<div class="sc-pill">● Cloud Ready • {sync.repo}</div>'
     else:
-        badge = '<span class="pill pill-warn">● Local Preview Mode (Add GitHub Secrets)</span>'
+        badge = '<div class="sc-pill sc-pill-warn">● Local Preview Mode</div>'
     st.markdown(
         f"""
-        <div class="brand-wrap">
+        <div class="sc-hero">
             <div>
-                <p class="brand-title">⚡ ShortsCloud — {page_label}</p>
-                <p class="brand-sub">Zero-IP-Risk Cloud Engine • GitHub Actions + Multi-Project Quota Rotation</p>
+                <div class="sc-title">⚡ ShortsCloud Studio — {page_label}</div>
+                <div class="sc-sub">ایک کلک میں میڈیا اپلوڈ، پریویو اور کلاؤڈ بیچ لانچ</div>
             </div>
-            <div>{badge}</div>
+            {badge}
         </div>
         """,
         unsafe_allow_html=True,
