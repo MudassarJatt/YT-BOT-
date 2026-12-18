@@ -4,6 +4,9 @@ pandas>=2.1.0
 plotly>=5.22.0
 requests>=2.31.0
 
+# Firebase Storage (Media Studio)
+firebase-admin>=6.5.0
+
 # Video Engine
 Pillow>=10.2.0
 numpy>=1.26.0

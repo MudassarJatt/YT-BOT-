@@ -24,6 +24,10 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from firebase_media import (
+    FIREBASE_MEDIA_PREFIX,
+    FirebaseMediaStore,
+)
 from github_sync import GitHubSync
 
 # ==============================================================================
@@ -344,6 +348,11 @@ def get_sync() -> GitHubSync:
     return GitHubSync()
 
 
+@st.cache_resource
+def get_media_store() -> FirebaseMediaStore:
+    return FirebaseMediaStore()
+
+
 def sanitize_filename(name: str) -> str:
     clean = re.sub(r"[^a-zA-Z0-9._-]", "_", name.strip())
     return clean or f"asset_{uuid.uuid4().hex[:8]}"
@@ -605,97 +614,147 @@ def page_command_center(sync: GitHubSync, state: Dict[str, Any]) -> None:
 
 def page_media_studio(sync: GitHubSync) -> None:
     render_header(sync, "Media Studio")
+    store = get_media_store()
 
-    images = sync.list_files("assets/images", extensions=IMAGE_EXTS)
-    audios = sync.list_files("assets/audio", extensions=AUDIO_EXTS)
+    if store.is_configured:
+        st.success(f"Connected to Firebase Storage: `{store.bucket_name}/{FIREBASE_MEDIA_PREFIX}`")
+    else:
+        st.info(
+            "Firebase Storage secrets (`FIREBASE_SERVICE_ACCOUNT_JSON` & `FIREBASE_STORAGE_BUCKET`) "
+            "are not set yet. Uploads are currently saved locally under `assets/` for preview."
+        )
+
+    all_media = store.list_media()
+    images = [m for m in all_media if m.get("kind") == "image"]
+    audios = [m for m in all_media if m.get("kind") == "audio"]
 
     m1, m2, m3 = st.columns(3)
     with m1:
-        render_kpi_card("Image Pool", f"{len(images):,}", "Supports 300 to 5,000+ assets")
+        render_kpi_card("Image Pool", f"{len(images):,}", f"Stored in {FIREBASE_MEDIA_PREFIX}images/")
     with m2:
-        render_kpi_card("Audio Tracks", f"{len(audios):,}", "Auto-trimmed & faded per Short")
+        render_kpi_card("Audio Tracks", f"{len(audios):,}", f"Stored in {FIREBASE_MEDIA_PREFIX}audio/")
     with m3:
-        total_mb = (sum(i.get("size", 0) for i in images) + sum(a.get("size", 0) for a in audios)) / (1024 * 1024)
-        render_kpi_card("Media Size", f"{total_mb:.1f} MB", "Synced to GitHub /assets/")
+        total_mb = sum(m.get("size", 0) for m in all_media) / (1024 * 1024)
+        storage_label = "Firebase Storage" if store.is_configured else "Local Preview"
+        render_kpi_card("Media Size", f"{total_mb:.1f} MB", f"Backend: {storage_label}")
 
-    tab_img, tab_aud, tab_gal = st.tabs(["📤 Upload Images", "🎵 Upload Audio", "🖼️ Gallery Preview"])
+    st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
 
-    with tab_img:
-        st.write("Drag & drop multiple images from Desktop or Mobile Gallery. They push directly to `assets/images/`.")
-        uploaded_imgs = st.file_uploader(
-            "Select Images (JPG, PNG, WEBP)",
-            type=["jpg", "jpeg", "png", "webp"],
-            accept_multiple_files=True,
-            key="bulk_img_uploader",
-        )
-        if uploaded_imgs and st.button(f"Push {len(uploaded_imgs)} Image(s) to Cloud Repo", type="primary"):
-            progress = st.progress(0.0)
-            ok_count, fail_count = 0, 0
-            for idx, f in enumerate(uploaded_imgs, start=1):
-                safe_name = f"{uuid.uuid4().hex[:6]}_{sanitize_filename(f.name)}"
-                ok, _ = sync.upload_file(
-                    f"assets/images/{safe_name}",
-                    f.getvalue(),
-                    message=f"feat(media): upload image {safe_name}",
-                )
-                if ok:
-                    ok_count += 1
-                else:
-                    fail_count += 1
-                progress.progress(idx / len(uploaded_imgs))
-            st.success(f"Uploaded {ok_count} image(s) successfully!" + (f" ({fail_count} failed)" if fail_count else ""))
-            st.rerun()
+    # Single unified web app uploader
+    st.markdown(
+        f"""
+        <div class="section-card">
+            <p class="section-title">☁️ Upload Media</p>
+            <p class="section-desc">
+                Select images (JPG, PNG, WEBP) and audio tracks (MP3, WAV, M4A, AAC, OGG) from Mobile or Desktop.
+                Files upload straight to <code>{FIREBASE_MEDIA_PREFIX}</code> — no GitHub repo commits or push errors.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    with tab_aud:
-        st.write("Upload background music tracks (`MP3`, `WAV`, `M4A`, `AAC`). They push directly to `assets/audio/`.")
-        uploaded_auds = st.file_uploader(
-            "Select Audio Tracks",
-            type=["mp3", "wav", "m4a", "aac", "ogg"],
-            accept_multiple_files=True,
-            key="bulk_aud_uploader",
-        )
-        if uploaded_auds and st.button(f"Push {len(uploaded_auds)} Audio Track(s) to Cloud Repo", type="primary"):
-            progress = st.progress(0.0)
-            ok_count, fail_count = 0, 0
-            for idx, f in enumerate(uploaded_auds, start=1):
-                safe_name = sanitize_filename(f.name)
-                ok, _ = sync.upload_file(
-                    f"assets/audio/{safe_name}",
-                    f.getvalue(),
-                    message=f"feat(media): upload audio {safe_name}",
-                )
-                if ok:
-                    ok_count += 1
-                else:
-                    fail_count += 1
-                progress.progress(idx / len(uploaded_auds))
-            st.success(f"Uploaded {ok_count} audio track(s)!" + (f" ({fail_count} failed)" if fail_count else ""))
-            st.rerun()
+    uploader_key = f"unified_media_uploader_{st.session_state.get('media_uploader_version', 0)}"
+    selected_files = st.file_uploader(
+        "Drop or select images and audio files",
+        type=["jpg", "jpeg", "png", "webp", "mp3", "wav", "m4a", "aac", "ogg"],
+        accept_multiple_files=True,
+        key=uploader_key,
+    )
 
-        if audios:
-            st.markdown("##### Available Sound Tracks")
-            df_aud = pd.DataFrame(
-                [{"Track": a["name"], "Size (KB)": round(a.get("size", 0) / 1024, 1)} for a in audios]
+    if st.button("☁️ Upload Media", type="primary", use_container_width=True, disabled=not selected_files):
+        progress = st.progress(0.0)
+        ok_items: List[Dict[str, Any]] = []
+        errors: List[str] = []
+
+        for idx, f in enumerate(selected_files, start=1):
+            ok, info = store.upload_media(
+                filename=f.name,
+                file_bytes=f.getvalue(),
+                content_type=getattr(f, "type", "") or "",
             )
-            st.dataframe(df_aud, use_container_width=True, hide_index=True)
+            if ok:
+                ok_items.append(info)
+            else:
+                errors.append(f"{f.name}: {info.get('error', 'Upload failed')}")
+            progress.progress(idx / len(selected_files))
 
-    with tab_gal:
-        if not images:
-            st.info("No images uploaded yet. Use the Upload Images tab to add your first batch.")
-        else:
-            page_size = 12
-            total_pages = max(1, (len(images) + page_size - 1) // page_size)
-            page = st.number_input("Gallery Page", min_value=1, max_value=total_pages, value=1)
-            start = (page - 1) * page_size
-            subset = images[start : start + page_size]
+        if ok_items:
+            st.session_state["last_upload_notice"] = (
+                f"Uploaded {len(ok_items)} file(s) to `{FIREBASE_MEDIA_PREFIX}`."
+            )
+            st.session_state["media_uploader_version"] = st.session_state.get("media_uploader_version", 0) + 1
+        if errors:
+            st.session_state["last_upload_errors"] = errors
+        st.rerun()
 
-            cols = st.columns(4)
-            for idx, img in enumerate(subset):
-                with cols[idx % 4]:
-                    if img.get("local_path"):
-                        st.image(img["local_path"], caption=img["name"], use_container_width=True)
-                    elif img.get("download_url"):
-                        st.image(img["download_url"], caption=img["name"], use_container_width=True)
+    if st.session_state.get("last_upload_notice"):
+        st.success(st.session_state.pop("last_upload_notice"))
+    if st.session_state.get("last_upload_errors"):
+        for err in st.session_state.pop("last_upload_errors"):
+            st.error(err)
+
+    st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
+
+    # Immediate Gallery Preview
+    st.markdown(
+        """
+        <div class="section-card">
+            <p class="section-title">🖼️ Gallery Preview</p>
+            <p class="section-desc">Live view of all images and audio tracks ready for the next batch run.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if not all_media:
+        st.info("No media uploaded yet. Select files above and click **Upload Media** to populate your library.")
+        return
+
+    if images:
+        st.markdown(f"##### Images ({len(images)})")
+        page_size = 12
+        total_pages = max(1, (len(images) + page_size - 1) // page_size)
+        page = (
+            st.number_input("Gallery Page", min_value=1, max_value=total_pages, value=1, key="fb_gal_page")
+            if total_pages > 1
+            else 1
+        )
+        start = (page - 1) * page_size
+        subset = images[start : start + page_size]
+
+        cols = st.columns(4)
+        for idx, img in enumerate(subset):
+            with cols[idx % 4]:
+                src = img.get("url") or img.get("local_path")
+                if src:
+                    st.image(src, caption=img["name"], use_container_width=True)
+                if st.button("🗑️ Delete", key=f"del_img_{img['path']}", use_container_width=True):
+                    ok, msg = store.delete_media(img["path"])
+                    if ok:
+                        st.toast(msg)
+                        st.rerun()
+                    else:
+                        st.error(msg)
+
+    if audios:
+        st.markdown(f"##### Audio Tracks ({len(audios)})")
+        for aud in audios:
+            ac1, ac2, ac3 = st.columns([2.2, 2.2, 0.8])
+            with ac1:
+                st.markdown(f"**{aud['name']}**  \n`{round(aud.get('size', 0) / 1024, 1)} KB`")
+            with ac2:
+                src = aud.get("url") or aud.get("local_path")
+                if src:
+                    st.audio(src)
+            with ac3:
+                if st.button("🗑️", key=f"del_aud_{aud['path']}", use_container_width=True, help="Delete track"):
+                    ok, msg = store.delete_media(aud["path"])
+                    if ok:
+                        st.toast(msg)
+                        st.rerun()
+                    else:
+                        st.error(msg)
 
 
 # ==============================================================================

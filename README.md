@@ -56,6 +56,8 @@ Go to your GitHub repo → **Settings** → **Secrets and variables** → **Acti
 
 1. **`GOOGLE_PROJECTS_JSON`** — JSON array of your Google Cloud Projects (copy format from `data/projects.example.json`).
 2. **`CHANNELS_JSON`** — JSON array of your YouTube channels & refresh tokens (copy format from `data/channels.example.json`).
+3. **`FIREBASE_STORAGE_BUCKET`** — Your Firebase Storage bucket name (e.g., `your-project.firebasestorage.app`).
+4. **`FIREBASE_SERVICE_ACCOUNT_JSON`** — Your Firebase Service Account JSON key (used by Media Studio & the batch runner to read `shortscloud/media/` without GitHub push errors).
 
 > GitHub Actions injects these strictly in memory at runtime — they are never committed to your repository.
 
@@ -78,6 +80,8 @@ Go to your GitHub repo → **Settings** → **Secrets and variables** → **Acti
    GITHUB_REPO = "your-username/your-repo"
    GITHUB_BRANCH = "main"
    GITHUB_WORKFLOW_FILE = "auto_upload.yml"
+   FIREBASE_STORAGE_BUCKET = "your-project.firebasestorage.app"
+   FIREBASE_SERVICE_ACCOUNT_JSON = '''{...paste full Firebase service account JSON...}'''
    ```
 4. Click **Deploy!** Your mobile & desktop dashboard is now live 24/7 for free.
 

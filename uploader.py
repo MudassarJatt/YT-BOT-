@@ -41,6 +41,7 @@ from video_maker import (
     DEFAULT_OUTPUT_DIR,
     create_short_video,
 )
+from firebase_media import FirebaseMediaStore
 from metadata import MetadataEngine
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
@@ -444,6 +445,16 @@ def run_batch(
     print(f"=== YouTube Shorts Cloud Engine | {run_id} ===")
     print(f"Batch: {target_batch} | Channels: {len(selected)} | Mode: {video_mode} | Dry Run: {dry_run}")
     print(f"Quota Pool: {quota_pool.health_summary()}")
+
+    # Pull media library from Firebase Storage (`shortscloud/media/`) if configured
+    if not dry_run and selected:
+        media_store = FirebaseMediaStore()
+        if media_store.is_configured:
+            print("[INFO] Syncing media from Firebase Storage (shortscloud/media/)...")
+            sync_stats = media_store.sync_to_local(DEFAULT_IMAGES_DIR, DEFAULT_AUDIO_DIR)
+            print(f"[INFO] Media sync complete: {sync_stats}")
+        else:
+            print("[INFO] Firebase Storage not configured; using local assets/ folder.")
 
     shared_video_meta: Optional[Dict[str, Any]] = None
     if video_mode == "shared" and selected and not dry_run:
