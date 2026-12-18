@@ -1,0 +1,28 @@
+# Environment & secrets (NEVER commit these)
+.env
+.streamlit/secrets.toml
+credentials_template.json
+tokens_output.json
+data/channels.json
+data/projects.json
+client_secret*.json
+
+# Temporary rendered videos
+videos/*.mp4
+videos/*.mov
+videos/*.mkv
+videos/*.webm
+*.tmp
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+
